@@ -1,0 +1,188 @@
+ <!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DAAKHO - Maintenance Plateforme</title>
+    <!-- Tailwind CSS pour un design pro -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- FontAwesome pour les icônes -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Police d'écriture moderne -->
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght=500;600;700;800&display=swap" rel="stylesheet">
+    
+    <!-- CHARGEMENT DU SDK SÉCURISÉ DE FIREBASE -->
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-firestore.js"></script>
+    
+<!-- Configuration PWA Mobile -->
+    <link rel="manifest" href="manifest.json">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <script>
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('./sw.js')
+                    .then(reg => console.log('🚀 Application Mobile PWA prête !'))
+                    .catch(err => console.log('❌ Erreur PWA', err));
+            });
+        }
+    </script>
+    <style>
+        body { font-family: 'Plus Jakarta Sans', sans-serif; }
+        .fade-in { animation: fadeIn 0.3s ease-out; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+    </style>
+</head>
+<body class="bg-cyan-500 text-slate-900 antialiased select-none">
+
+    <!-- NOTIFICATION ALERTES (TOAST) -->
+    <div id="app-toast" class="hidden fixed top-5 left-1/2 -translate-x-1/2 z-[100] w-11/12 max-w-xs bg-white text-slate-900 px-5 py-4 rounded-2xl shadow-2xl flex items-center space-x-3 text-xs font-bold border-2 border-slate-900 fade-in">
+        <i id="toast-icon" class="fa-solid fa-circle-check text-emerald-600 text-xl"></i>
+        <span id="toast-message">Action effectuée.</span>
+    </div>
+
+    <!-- ================= ÉCRAN 1 : CONNEXION ================= -->
+    <div id="screen-login" class="hidden flex flex-col justify-center items-center min-h-screen px-5 bg-cyan-500">
+        <div class="w-full max-w-md space-y-6">
+            <div class="text-center">
+                <h1 class="text-5xl font-black tracking-tight text-slate-900">DAAKHO</h1>
+                <p class="text-slate-900 font-bold text-sm uppercase tracking-wider mt-2">Gestion de Maintenance Interne</p>
+            </div>
+            
+            <form id="login-form" class="space-y-5 bg-white p-6 sm:p-8 rounded-3xl border-4 border-slate-900 shadow-[8px_8px_0px_0px_rgba(15,23,42,1)]">
+                <div>
+                    <label class="block text-xs font-extrabold text-slate-900 uppercase tracking-wider mb-2">Adresse e-mail professionnelle</label>
+                    <div class="relative">
+                        <i class="fa-solid fa-envelope absolute left-4 top-4 text-slate-400 text-sm"></i>
+                        <input type="email" id="login-email" required placeholder="nom@daakho.com"
+                               class="w-full pl-11 pr-4 py-3.5 text-sm bg-white border-2 border-slate-900 rounded-xl font-bold outline-none focus:ring-4 focus:ring-cyan-500/30 transition">
+                    </div>
+                </div>
+                <div>
+                    <label class="block text-xs font-extrabold text-slate-900 uppercase tracking-wider mb-2">Mot de passe</label>
+                    <div class="relative">
+                        <i class="fa-solid fa-lock absolute left-4 top-4 text-slate-400 text-sm"></i>
+                        <input type="password" id="login-password" required placeholder="••••••••"
+                               class="w-full pl-11 pr-4 py-3.5 text-sm bg-white border-2 border-slate-900 rounded-xl font-bold outline-none focus:ring-4 focus:ring-cyan-500/30 transition">
+                    </div>
+                </div>
+                <button type="submit" class="w-full bg-slate-900 hover:bg-slate-800 text-white font-black py-4 rounded-xl uppercase text-xs tracking-wider transition shadow-md active:scale-[0.98]">
+                    Se connecter maintenant
+                </button>
+            </form>
+        </div>
+    </div>
+
+    <!-- ================= ÉCRAN 2 : ESPACE CLIENT ================= -->
+    <div id="screen-client" class="hidden flex flex-col min-h-screen bg-slate-50">
+        <header class="bg-white border-b border-slate-200 px-6 py-4 sticky top-0 z-50 shadow-sm">
+            <div class="max-w-6xl mx-auto w-full flex justify-between items-center">
+                <div class="flex items-center space-x-3">
+                    <div class="w-10 h-10 bg-cyan-500 rounded-xl flex items-center justify-center text-white font-black text-lg shadow-sm shadow-cyan-500/20">D</div>
+                    <div>
+                        <p class="text-[10px] font-bold text-slate-400 uppercase tracking-wider leading-none">Espace Client</p>
+                        <h2 id="client-welcome-name" class="font-bold text-slate-800 text-base mt-1">Client</h2>
+                    </div>
+                </div>
+                <button onclick="logout()" class="w-10 h-10 bg-slate-100 hover:bg-red-50 text-slate-500 hover:text-red-600 font-bold rounded-xl flex items-center justify-center transition-colors">
+                    <i class="fa-solid fa-right-from-bracket text-sm"></i>
+                </button>
+            </div>
+        </header>
+
+        <main class="flex-1 p-4 sm:p-6 max-w-6xl mx-auto w-full bg-slate-50">
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+                
+                <div class="lg:col-span-7 space-y-6">
+                    <div class="bg-white rounded-2xl p-6 border border-slate-200/80 shadow-sm space-y-5">
+                        <div>
+                            <span class="bg-cyan-50 text-cyan-600 text-[10px] font-extrabold px-2.5 py-1 rounded-full uppercase tracking-wider">Étape 1</span>
+                            <h2 class="text-xl font-bold text-slate-800 mt-2">Quel équipement pose problème ?</h2>
+                        </div>
+                        <div class="grid grid-cols-2 sm:grid-cols-3 gap-4" id="materials-grid"></div>
+                    </div>
+
+                    <div id="pane-description-box" class="hidden bg-white rounded-2xl p-6 border border-slate-200/80 shadow-sm space-y-4 fade-in">
+                        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-slate-100">
+                            <div>
+                                <span class="bg-cyan-50 text-cyan-600 text-[10px] font-extrabold px-2.5 py-1 rounded-full uppercase tracking-wider">Étape 2</span>
+                                <h3 class="text-base font-bold text-slate-800 mt-1">Détails du dysfonctionnement</h3>
+                            </div>
+                            <span id="selected-material-badge" class="bg-slate-100 text-slate-700 font-bold text-xs px-3 py-1.5 rounded-lg w-max"></span>
+                        </div>
+                        
+                        <form id="incident-form" class="space-y-4">
+                            <input type="hidden" id="inc-material">
+                            <div>
+                                <textarea id="inc-desc" rows="3" required placeholder="Exemple : Émet des bruits bizarres, écran noir..."
+                                          class="w-full p-4 text-sm bg-slate-50 border border-slate-200 rounded-xl font-medium outline-none focus:border-cyan-500 focus:bg-white focus:ring-4 focus:ring-cyan-500/10 transition-all"></textarea>
+                            </div>
+                            <div class="flex space-x-3 text-xs font-bold tracking-wide">
+                                <button type="button" onclick="cancelSelection()" class="w-1/3 bg-slate-100 hover:bg-slate-200 text-slate-600 py-3.5 rounded-xl">Annuler</button>
+                                <button type="submit" class="w-2/3 bg-cyan-600 hover:bg-cyan-700 text-white py-3.5 rounded-xl shadow-md">Envoyer la demande</button>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+
+                <div class="lg:col-span-5 space-y-4">
+                    <div class="flex items-center justify-between px-1">
+                        <h3 class="text-xs font-bold text-slate-400 uppercase tracking-wider">Vos demandes récentes</h3>
+                        <span id="ticket-count" class="text-[11px] font-bold text-slate-500 bg-slate-200 px-2 py-0.5 rounded-full">0</span>
+                    </div>
+                    <div id="client-tickets-list" class="relative pl-4 space-y-6 before:absolute before:left-1.5 before:top-2 before:bottom-2 before:w-0.5 before:bg-slate-200"></div>
+                </div>
+                
+            </div>
+        </main>
+    </div>
+
+    <!-- ================= ÉCRAN 3 : ESPACE DIRECTEUR ================= -->
+    <div id="screen-directeur" class="hidden flex flex-col min-h-screen bg-white">
+        <header class="bg-white border-b-4 border-slate-900 px-6 py-4 sticky top-0 z-50">
+            <div class="max-w-7xl mx-auto w-full flex justify-between items-center">
+                <div>
+                    <p class="text-[10px] font-black text-red-600 uppercase tracking-widest">Espace Administration</p>
+                    <h2 class="font-black text-slate-900 text-xl leading-tight">Tableau de bord Directeur</h2>
+                </div>
+                <button onclick="logout()" class="w-11 h-11 bg-cyan-500 border-2 border-slate-900 text-slate-900 font-bold rounded-xl flex items-center justify-center transition hover:bg-cyan-400">
+                    <i class="fa-solid fa-right-from-bracket"></i>
+                </button>
+            </div>
+        </header>
+
+        <main class="flex-1 p-4 sm:p-6 max-w-7xl mx-auto w-full space-y-8 bg-white">
+            <div class="grid grid-cols-3 gap-3 text-center max-w-xl">
+                <div class="bg-white p-4 rounded-2xl border-2 border-slate-900">
+                    <p class="text-[10px] font-black text-slate-500 uppercase tracking-wider">Total</p>
+                    <p id="stat-total" class="text-3xl font-black text-slate-900 mt-0.5">0</p>
+                </div>
+                <div class="bg-red-500 p-4 rounded-2xl border-2 border-slate-900 text-white">
+                    <p class="text-[10px] font-black text-white uppercase tracking-wider">En attente</p>
+                    <p id="stat-pending" class="text-3xl font-black text-white mt-0.5">0</p>
+                </div>
+                <div class="bg-blue-600 p-4 rounded-2xl border-2 border-slate-900 text-white">
+                    <p class="text-[10px] font-black text-white uppercase tracking-wider">En cours</p>
+                    <p id="stat-progress" class="text-3xl font-black text-white mt-0.5">0</p>
+                </div>
+            </div>
+
+            <div class="space-y-3">
+                <h3 class="text-xs font-black text-red-600 uppercase tracking-widest px-1"><i class="fa-solid fa-bell mr-1"></i> Alertes actives</h3>
+                <div id="directeur-active-tickets" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+            </div>
+
+            <hr class="border-2 border-slate-100">
+
+            <div class="space-y-3">
+                <h3 class="text-xs font-black text-emerald-600 uppercase tracking-widest px-1"><i class="fa-solid fa-box-archive mr-1"></i> Historique résolu</h3>
+                <div id="directeur-archived-tickets" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4"></div>
+            </div>
+        </main>
+    </div>
+
+    <!-- Liaison avec le script logique -->
+    <script src="app.js"></script>
+</body>
+</html>
